@@ -1,0 +1,111 @@
+name: API Tests - SB
+
+# Runs the V1 / V2 / V3 API suites against the SB environment.
+on:
+  # Manual only: start it from Actions > "API Tests - SB" > Run workflow
+  workflow_dispatch:
+    inputs:
+      project:
+        description: 'API version to run'
+        type: choice
+        options: [all, v1, v2, v3]
+        default: all
+      grep:
+        description: 'Optional tag filter, e.g. @smoke, @negative, @e2e (blank = everything)'
+        type: string
+        required: false
+
+concurrency:
+  group: api-tests-sb-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: SB - ${{ matrix.project }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        project: ${{ fromJSON((!inputs.project || inputs.project == 'all') && '["v1","v2","v3"]' || format('["{0}"]', inputs.project)) }}
+
+    env:
+      CI: 'true'
+      TEST_ENV: SB
+      # Non-secret settings: repository variables, falling back to the public URL
+      SB_MICRO_URL: ${{ vars.SB_MICRO_URL || 'https://ms-sb.contracts.com.sa' }}
+      SB_NAFATH_APPROVED_CONTRACT: ${{ vars.SB_NAFATH_APPROVED_CONTRACT }}
+      SB_NAFATH_APPROVED_BENEFICIARY: ${{ vars.SB_NAFATH_APPROVED_BENEFICIARY }}
+      # Credentials: repository secrets
+      SB_CLIENT_ID: ${{ secrets.SB_CLIENT_ID }}
+      SB_API_KEY: ${{ secrets.SB_API_KEY }}
+      SB_SECRET_KEY: ${{ secrets.SB_SECRET_KEY }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Check SB credentials are configured
+        run: |
+          missing=0
+          for var in SB_CLIENT_ID SB_API_KEY SB_SECRET_KEY; do
+            if [ -z "${!var}" ]; then
+              echo "::error::Repository secret ${var} is not set (Settings > Secrets and variables > Actions)."
+              missing=1
+            fi
+          done
+          exit $missing
+
+      - name: Install dependencies
+        # No lock file is committed, so install from package.json
+        run: npm install --no-audit --no-fund
+
+      - name: Run ${{ matrix.project }} tests on SB
+        env:
+          PROJECT: ${{ matrix.project }}
+          GREP: ${{ inputs.grep }}
+        run: |
+          if [ -n "$GREP" ]; then
+            npx playwright test --project="$PROJECT" --grep "$GREP"
+          else
+            npx playwright test --project="$PROJECT"
+          fi
+
+      - name: Write job summary
+        if: always()
+        env:
+          PROJECT: ${{ matrix.project }}
+        run: |
+          node -e '
+            const fs = require("fs");
+            const file = "test-results/results.json";
+            if (!fs.existsSync(file)) { console.log("No results file"); process.exit(0); }
+            const s = JSON.parse(fs.readFileSync(file, "utf8")).stats || {};
+            const lines = [
+              "### " + process.env.PROJECT + " on SB",
+              "",
+              "| Passed | Failed | Flaky | Skipped | Duration |",
+              "|---|---|---|---|---|",
+              `| ${s.expected ?? 0} | ${s.unexpected ?? 0} | ${s.flaky ?? 0} | ${s.skipped ?? 0} | ${Math.round((s.duration ?? 0) / 1000)}s |`,
+            ];
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n") + "\n");
+          '
+
+      - name: Upload HTML report
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: playwright-report-SB-${{ matrix.project }}
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
+          if-no-files-found: ignore

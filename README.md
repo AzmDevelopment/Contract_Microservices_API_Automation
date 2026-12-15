@@ -90,13 +90,14 @@ Tags can be combined with a version, e.g. `npx playwright test --project=v2 --gr
 
 ## CI/CD (GitHub Actions)
 
-The workflow [.github/workflows/api-tests.yml](.github/workflows/api-tests.yml) runs V1, V2 and V3 as parallel jobs.
+There is one workflow per environment. Each runs V1, V2 and V3 as parallel jobs.
 
-| Trigger | What runs |
-|---|---|
-| Push / pull request to `main` | All versions on UAT |
-| Nightly, 02:00 UTC (Sun–Thu) | All versions on UAT |
-| Manual (Actions tab → *API Tests* → *Run workflow*) | Pick environment (UAT/SB), version (all/v1/v2/v3) and an optional tag such as `@smoke` |
+| Workflow (Actions tab) | File | Runs automatically | Run manually |
+|---|---|---|---|
+| **API Tests - UAT** | [api-tests-uat.yml](.github/workflows/api-tests-uat.yml) | Push / pull request to `main`, nightly 02:00 UTC (Sun–Thu) | Yes |
+| **API Tests - SB** | [api-tests-sb.yml](.github/workflows/api-tests-sb.yml) | No | Yes |
+
+To run one by hand: Actions → pick the workflow → *Run workflow* → choose the version (all/v1/v2/v3) and, optionally, a tag such as `@smoke`.
 
 Each job writes a pass/fail/flaky summary to the run page and uploads the HTML report as an artifact (kept 14 days).
 
