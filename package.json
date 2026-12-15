@@ -1,0 +1,30 @@
+{
+  "name": "microservices-api-automation",
+  "version": "1.0.0",
+  "description": "Playwright (JavaScript) API automation for Contracts Microservices (V1 With Sanad, V2 With IAM, V3 Without IAM/Sanad) using the Page/Service Object Model pattern",
+  "private": true,
+  "scripts": {
+    "test": "playwright test",
+    "test:uat": "cross-env TEST_ENV=UAT playwright test",
+    "test:sb": "cross-env TEST_ENV=SB playwright test",
+    "test:v1": "playwright test --project=v1",
+    "test:v2": "playwright test --project=v2",
+    "test:v3": "playwright test --project=v3",
+    "test:smoke": "playwright test --grep @smoke",
+    "test:negative": "playwright test --grep @negative",
+    "test:e2e": "playwright test --grep @e2e",
+    "report": "playwright show-report"
+  },
+  "keywords": [
+    "playwright",
+    "api",
+    "pom",
+    "microservices"
+  ],
+  "devDependencies": {
+    "@playwright/test": "1.66.0",
+    "ajv": "^8.20.0",
+    "cross-env": "^10.1.0",
+    "dotenv": "^18.0.10"
+  }
+}

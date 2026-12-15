@@ -1,0 +1,24 @@
+{
+  "contractName": "TestContractIAM_4",
+  "description": "",
+  "contractNumber": "tu_iam_005",
+  "contractBeneficiaries": [
+    {
+      "beneficiaryIdNumber": "1010056347",
+      "beneficiaryName": "تجربة تجربة",
+      "beneficiaryNameAr": "تجربة تجربة",
+      "beneficiaryMobileNumber": "0556788274",
+      "beneficiaryEmail": "m.rahmeh+32@azm.sa",
+      "beneficiaryRegionCode": 1,
+      "responseTimeInMinutes": 2880,
+      "signatureLang": "en",
+      "signPageCode": 6,
+      "pageNumberCoordinates": [
+        {
+          "pageNumber": 1,
+          "coordinates": "371,775,525,838"
+        }
+      ]
+    }
+  ]
+}

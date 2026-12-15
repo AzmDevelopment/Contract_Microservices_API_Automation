@@ -1,0 +1,26 @@
+{
+  "contractName": "TestContractWithoutIAM_1",
+  "description": "",
+  "contractNumber": "tu_without_iam_tmp_004",
+  "contractBeneficiaries": [
+    {
+      "beneficiaryIdNumber": "1010056347",
+      "beneficiaryName": "تجربة تجربة",
+      "beneficiaryNameAr": "تجربة تجربة",
+      "beneficiaryMobileNumber": "0556788274",
+      "beneficiaryEmail": "m.rahmeh+32@azm.sa",
+      "beneficiaryRegionCode": 1,
+      "responseTimeInMinutes": 2880,
+      "signatureLang": "en",
+      "signPageCode": 6,
+      "pageNumberCoordinates": [
+        {
+          "pageNumber": 1,
+          "coordinates": "300, 50, 480, 120"
+        }
+      ]
+    }
+  ],
+  "templateCode": "tmp_ms_02",
+  "templateData": "{\"FirstName\":\"Mohammad Rahmeh.\", \"Version\":\"v1.5.0\"}"
+}
