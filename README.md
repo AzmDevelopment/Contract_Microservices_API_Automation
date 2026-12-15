@@ -88,6 +88,25 @@ npm run report           # HTML report (each request/response is attached to its
 
 Tags can be combined with a version, e.g. `npx playwright test --project=v2 --grep @smoke`.
 
+## CI/CD (GitHub Actions)
+
+The workflow [.github/workflows/api-tests.yml](.github/workflows/api-tests.yml) runs V1, V2 and V3 as parallel jobs.
+
+| Trigger | What runs |
+|---|---|
+| Push / pull request to `main` | All versions on UAT |
+| Nightly, 02:00 UTC (Sun–Thu) | All versions on UAT |
+| Manual (Actions tab → *API Tests* → *Run workflow*) | Pick environment (UAT/SB), version (all/v1/v2/v3) and an optional tag such as `@smoke` |
+
+Each job writes a pass/fail/flaky summary to the run page and uploads the HTML report as an artifact (kept 14 days).
+
+**One-time setup** (Settings → Secrets and variables → Actions):
+
+- **Secrets:** `UAT_CLIENT_ID`, `UAT_API_KEY`, `UAT_SECRET_KEY` and, for SB runs, `SB_CLIENT_ID`, `SB_API_KEY`, `SB_SECRET_KEY`.
+- **Variables (optional):** `UAT_MICRO_URL`, `SB_MICRO_URL` (default to the public URLs), `UAT_NAFATH_APPROVED_CONTRACT`, `UAT_NAFATH_APPROVED_BENEFICIARY`, `UAT_V3_TEMPLATE_CODE`, `SB_NAFATH_APPROVED_CONTRACT`, `SB_NAFATH_APPROVED_BENEFICIARY`.
+
+A job fails straight away with a clear message if the credentials for the chosen environment are missing.
+
 ## V1 vs V2 vs V3 behaviour
 
 | | V1 (With Sanad) | V2 (With IAM) | V3 (Without IAM, Sanad) |

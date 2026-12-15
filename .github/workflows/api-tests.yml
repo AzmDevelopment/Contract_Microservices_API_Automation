@@ -1,0 +1,127 @@
+name: API Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    # Nightly regression on UAT at 02:00 UTC (05:00 KSA), Sunday-Thursday
+    - cron: '0 2 * * 0-4'
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Target environment'
+        type: choice
+        options: [UAT, SB]
+        default: UAT
+      project:
+        description: 'API version to run'
+        type: choice
+        options: [all, v1, v2, v3]
+        default: all
+      grep:
+        description: 'Optional tag filter, e.g. @smoke, @negative, @e2e (blank = everything)'
+        type: string
+        required: false
+
+concurrency:
+  group: api-tests-${{ github.ref }}-${{ inputs.environment || 'UAT' }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.project }} (${{ inputs.environment || 'UAT' }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        project: ${{ fromJSON((!inputs.project || inputs.project == 'all') && '["v1","v2","v3"]' || format('["{0}"]', inputs.project)) }}
+
+    env:
+      CI: 'true'
+      TEST_ENV: ${{ inputs.environment || 'UAT' }}
+      # Non-secret settings come from repository variables, with the public defaults as fallback
+      UAT_MICRO_URL: ${{ vars.UAT_MICRO_URL || 'https://ms-uat.contracts.com.sa' }}
+      SB_MICRO_URL: ${{ vars.SB_MICRO_URL || 'https://ms-sb.contracts.com.sa' }}
+      UAT_NAFATH_APPROVED_CONTRACT: ${{ vars.UAT_NAFATH_APPROVED_CONTRACT }}
+      UAT_NAFATH_APPROVED_BENEFICIARY: ${{ vars.UAT_NAFATH_APPROVED_BENEFICIARY }}
+      UAT_V3_TEMPLATE_CODE: ${{ vars.UAT_V3_TEMPLATE_CODE }}
+      SB_NAFATH_APPROVED_CONTRACT: ${{ vars.SB_NAFATH_APPROVED_CONTRACT }}
+      SB_NAFATH_APPROVED_BENEFICIARY: ${{ vars.SB_NAFATH_APPROVED_BENEFICIARY }}
+      # Credentials come from repository secrets
+      UAT_CLIENT_ID: ${{ secrets.UAT_CLIENT_ID }}
+      UAT_API_KEY: ${{ secrets.UAT_API_KEY }}
+      UAT_SECRET_KEY: ${{ secrets.UAT_SECRET_KEY }}
+      SB_CLIENT_ID: ${{ secrets.SB_CLIENT_ID }}
+      SB_API_KEY: ${{ secrets.SB_API_KEY }}
+      SB_SECRET_KEY: ${{ secrets.SB_SECRET_KEY }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check credentials are configured
+        run: |
+          missing=0
+          for name in CLIENT_ID API_KEY SECRET_KEY; do
+            var="${TEST_ENV}_${name}"
+            if [ -z "${!var}" ]; then
+              echo "::error::Repository secret ${var} is not set (Settings > Secrets and variables > Actions)."
+              missing=1
+            fi
+          done
+          exit $missing
+
+      - name: Install dependencies
+        # No lock file is committed, so install from package.json
+        run: npm install --no-audit --no-fund
+
+      - name: Run ${{ matrix.project }} tests
+        env:
+          PROJECT: ${{ matrix.project }}
+          GREP: ${{ inputs.grep }}
+        run: |
+          if [ -n "$GREP" ]; then
+            npx playwright test --project="$PROJECT" --grep "$GREP"
+          else
+            npx playwright test --project="$PROJECT"
+          fi
+
+      - name: Write job summary
+        if: always()
+        run: |
+          node -e '
+            const fs = require("fs");
+            const file = "test-results/results.json";
+            if (!fs.existsSync(file)) { console.log("No results file"); process.exit(0); }
+            const s = JSON.parse(fs.readFileSync(file, "utf8")).stats || {};
+            const lines = [
+              "### ${{ matrix.project }} on " + process.env.TEST_ENV,
+              "",
+              "| Passed | Failed | Flaky | Skipped | Duration |",
+              "|---|---|---|---|---|",
+              `| ${s.expected ?? 0} | ${s.unexpected ?? 0} | ${s.flaky ?? 0} | ${s.skipped ?? 0} | ${Math.round((s.duration ?? 0) / 1000)}s |`,
+            ];
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n") + "\n");
+          '
+
+      - name: Upload HTML report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-${{ matrix.project }}-${{ env.TEST_ENV }}
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
+          if-no-files-found: ignore
